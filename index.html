@@ -523,7 +523,7 @@ function cost(e) {
   if (c && ver && c.v[ver]) { const [u, s, conf] = c.v[ver]; return { slots: u * U, sInit: s, src: conf ? 'Measured ✓' : 'Measured', k: 'm', m: 1, res }; }
   if (res && f.err && !res.nfiles) return { slots: null, src: 'Could not read', k: 'x' };
   if (res) return { slots: res.est, sInit: res.statics * STATW, sEst: 1, src: 'Estimate', k: 'e', m: 0, res };
-  if (c) { const vs = Object.keys(c.v), last = vs[vs.length - 1], [u, s] = c.v[last]; return { slots: u * U, sInit: s, src: 'Measured v' + last, k: 'm', m: 1, other: 1 }; }
+  if (c) { const vs = Object.keys(c.v), last = vs[vs.length - 1], [u, s] = c.v[last]; return { slots: u * U, sInit: s, src: 'Measured v' + last, k: 'm', m: 1, other: ver ? 1 : 0 }; }
   if (f) return { slots: null, src: 'Counting…', k: '' };
   return { slots: null, src: cfg ? 'Not in folder' : 'No data', k: 'x' };
 }
