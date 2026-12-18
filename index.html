@@ -114,6 +114,8 @@ input[type=search]{width:min(260px,100%)}
 .files li span:first-of-type{color:var(--gold2);font-weight:700}
 .files p{color:var(--dim);font-size:14px}
 .empty{padding:16px;color:var(--dim)}
+.lsub{padding:10px 16px;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);background:var(--box);border-bottom:1px solid var(--ln)}
+.mrow.look{cursor:default}.mrow.look:hover{background:none}
 .example{padding:10px 16px;color:var(--amb);border-bottom:1px solid var(--ln);background:#1a1710;font-size:15px}
 .example:empty{display:none}
 @media(max-width:760px){
@@ -196,7 +198,7 @@ input[type=search]{width:min(260px,100%)}
 <div class="ph">
 <h2>Mods by slots used</h2>
 <div class="end">
-<input type="search" id="q" placeholder="Find a mod" aria-label="Find a mod">
+<input type="search" id="q" placeholder="Find a mod: name, ID or link" aria-label="Find a mod by name, ID or Workshop link">
 <select id="sort" aria-label="Sort"><option value="slots">Most slots first</option><option value="name">By name</option><option value="lines">Most script lines</option></select>
 <button class="btn" id="copy">Copy as text</button>
 </div>
@@ -580,7 +582,8 @@ function render() {
   $('keys').innerHTML = segs.map(s => '<span><i style="background:' + s.c + '"></i>' + esc(s.l) + '</span>').join('');
 
   // list
-  const q = $('q').value.trim().toLowerCase(), sort = $('sort').value;
+  const raw = $('q').value.trim(), qid = (raw.match(/[0-9A-Fa-f]{16}/) || [''])[0].toUpperCase(), q = qid ? '' : raw.toLowerCase().replace(/\s+/g, ' '), sort = $('sort').value;
+  const hit = (name, guid) => qid ? guid === qid : (!q || name.toLowerCase().includes(q) || guid.toLowerCase().includes(q.replace(/\s/g, '')));
   let list = rows.slice();
   if (sort === 'name') list.sort((a, b) => a.e.name.localeCompare(b.e.name));
   else if (sort === 'lines') list.sort((a, b) => (b.c.res?.lines || 0) - (a.c.res?.lines || 0));
@@ -591,9 +594,9 @@ function render() {
   const html = [];
   for (const r of list) {
     const { e, c } = r;
-    if (q && !(e.name.toLowerCase().includes(q) || e.guid.toLowerCase().includes(q))) continue;
+    if (!hit(e.name, e.guid)) continue;
     const share = c.slots != null ? c.slots / FREE : 0;
-    const notes = [];
+    const notes = [e.guid];
     if (e.verShown) notes.push('v' + e.verShown);
     if (!e.listed) notes.push('needed by ' + [...e.by].map(g => set.get(g)?.name || found.get(g)?.name || g).join(', '));
     if (c.other) notes.push('your version not measured');
@@ -607,7 +610,18 @@ function render() {
       + '<span class="sh">' + (c.slots != null ? (share * 100).toFixed(1) + '%<i><s class="' + (c.m ? '' : 'e') + '" style="width:' + (share / maxShare * 100) + '%"></s></i>' : '') + '</span>'
       + '<span class="tag ' + c.k + '">' + esc(c.src) + '</span></div>');
     if (on) html.push('<div class="files">' + details(c.res || f?.res) + '</div>');
-    rowsOut.push({ Rank: String(rankOf.get(e.guid) || ''), Mod: e.name, GUID: e.guid, Version: e.verShown || '', Slots: c.slots != null ? fmt(c.slots) : '', Share: c.slots != null ? (share * 100).toFixed(1) + '%' : '', Source: c.src, Notes: notes.join('; ') });
+    rowsOut.push({ Rank: String(rankOf.get(e.guid) || ''), Mod: e.name, GUID: e.guid, Version: e.verShown || '', Slots: c.slots != null ? fmt(c.slots) : '', Share: c.slots != null ? (share * 100).toFixed(1) + '%' : '', Source: c.src, Notes: notes.slice(1).join('; ') });
+  }
+  const shown = html.length;
+  // look up mods outside this server in the community measurements
+  if (qid || q.length >= 2) {
+    const more = Object.entries(COMM).filter(([g, c]) => !set.has(g) && hit(c.n, g)).sort((a, b) => a[1].n.localeCompare(b[1].n)).slice(0, 25);
+    if (more.length) html.push('<div class="lsub">Not in your server · community measurements</div>');
+    for (const [g, c] of more) {
+      const vs = Object.keys(c.v), last = vs[vs.length - 1], slots = c.v[last][0] * U, share = slots / FREE;
+      html.push('<div class="mrow look"><span class="rk">–</span><span class="nm"><b>' + esc(c.n) + '</b><small>' + esc(g + ' · v' + last) + '</small></span><span class="sl">' + fmt(slots) + '</span><span class="sh">' + (share * 100).toFixed(1) + '%<i><s style="width:' + Math.min(100, share / maxShare * 100) + '%"></s></i></span><span class="tag m">Measured v' + esc(last) + '</span></div>');
+    }
+    if (!shown && !more.length) html.push('<div class="empty">No mod matches "' + esc(raw) + '". Mods outside your server are found only if the community has measured them.</div>');
   }
   $('rows').innerHTML = html.join('') || '<div class="empty">No mods to show.</div>';
 }
